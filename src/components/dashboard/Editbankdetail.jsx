@@ -154,7 +154,7 @@ export default function EditBankDetail() {
     <div className="w-full min-h-screen bg-slate-100 flex items-start sm:items-center justify-center p-3 sm:p-4">
       <div className="w-full max-w-md sm:max-w-lg bg-white rounded-2xl shadow-md border border-slate-100 p-4 sm:p-6">
         <div className="mb-5 sm:mb-6">
-          <h1 className="text-lg sm:text-2xl font-semibold text-slate-900">Edit Bank Details</h1>
+          <h1 className="text-lg sm:text-2xl font-semibold text-slate-900">Add Bank Details</h1>
           <p className="text-[11px] sm:text-xs text-slate-500 mt-1">Bank account number must be unique across users.</p>
         </div>
 

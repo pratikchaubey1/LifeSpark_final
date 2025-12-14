@@ -212,6 +212,16 @@ const MemberLayout = () => {
   const [activeTab, setActiveTab] = useState("dashboard");
   const [role, setRole] = useState(null);
 
+  function goHome() {
+    // Use hard navigation so the landing page state (auth, etc.) resets cleanly.
+    window.location.href = "/";
+  }
+
+  function handleLogout() {
+    localStorage.removeItem("token");
+    goHome();
+  }
+
   useEffect(() => {
     const token = localStorage.getItem("token");
     if (!token) return;
@@ -223,7 +233,7 @@ const MemberLayout = () => {
         });
         const data = await res.json();
         if (res.ok) setRole(data.user?.role || "member");
-      } catch (e) {
+      } catch {
         // ignore
       }
     })();
@@ -264,7 +274,11 @@ const MemberLayout = () => {
           })}
         </div>
 
-        <button className="m-3 mt-0 mb-4 rounded-md bg-rose-600 hover:bg-rose-500 text-sm font-semibold py-2">
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="m-3 mt-0 mb-4 rounded-md bg-rose-600 hover:bg-rose-500 text-sm font-semibold py-2"
+        >
           Logout
         </button>
       </aside>
@@ -274,6 +288,17 @@ const MemberLayout = () => {
         {/* blur background */}
         <div className="absolute inset-0 bg-gradient-to-br from-sky-100 via-white to-emerald-50" />
         <div className="absolute inset-0 backdrop-blur-sm opacity-70" />
+
+        {/* top bar */}
+        <div className="relative z-20 border-b border-slate-200 bg-white/70 backdrop-blur px-4 py-3">
+          <button
+            type="button"
+            onClick={goHome}
+            className="text-sm font-semibold text-slate-700 hover:text-slate-900"
+          >
+            ← Back to Home
+          </button>
+        </div>
 
         {/* foreground content */}
         <div className="relative z-10 max-w-6xl mx-auto px-4 py-8 flex flex-col lg:flex-row gap-6">

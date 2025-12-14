@@ -1,28 +1,57 @@
 // src/components/ProjectsSection.jsx
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { fadeUp, sectionTitle } from "../config/motionConfig";
 
-const projects = [
+const API_BASE = "http://localhost:5000";
+
+const fallbackProjects = [
   {
+    id: "project-1",
     title: "Mobile Extensions Project",
     desc: "Helping people manage screen time, digital well-being and gadget usage.",
   },
   {
+    id: "project-2",
     title: "Fashion E-Commerce",
     desc: "Clothing and lifestyle project built around online shopping trends.",
   },
   {
+    id: "project-3",
     title: "Electronics Project",
     desc: "Business built around consumer electronics and smart gadgets.",
   },
   {
+    id: "project-4",
     title: "Inspiring Project 4",
     desc: "Future-focused initiative designed to empower more families.",
   },
 ];
 
 const ProjectsSection = () => {
+  const [projects, setProjects] = useState(fallbackProjects);
+
+  useEffect(() => {
+    let alive = true;
+
+    (async () => {
+      try {
+        const res = await fetch(`${API_BASE}/api/projects`);
+        const data = await res.json();
+        if (!alive) return;
+        if (res.ok && Array.isArray(data.projects)) {
+          setProjects(data.projects);
+        }
+      } catch {
+        // fallback already set
+      }
+    })();
+
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   return (
     <section
       id="projects"
@@ -40,7 +69,7 @@ const ProjectsSection = () => {
         >
           {projects.map((project) => (
             <motion.article
-              key={project.title}
+              key={project.id || project.title}
               whileHover={{ y: -4 }}
               className="rounded-3xl bg-white border border-slate-200 overflow-hidden shadow-sm"
             >

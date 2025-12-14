@@ -1,98 +1,104 @@
 import React from "react";
-import { motion } from "framer-motion";
-import { FiArrowLeft, FiCreditCard, FiArrowRight } from "react-icons/fi";
-
-const MotionDiv = motion.div;
 
 export default function WelcomeLetter({
-  userName = "Member",
-  email = "user@example.com",
-  inviteCode = "LS-INV-0000",
-  onBack,
-  onCreateIdCard,
+  userName = "Pratik Chaturvedi",
+  address = "Varanasi, Uttar Pradesh",
+  mobile = "XXXXXXXXXX",
+  email = "pratikup89@gmail.com",
+  memberId = "LS123456",
+  sponsorId = "LS654321",
+  joinDate = new Date().toLocaleDateString(),
   onContinue,
 }) {
   return (
-    <div className="min-h-screen bg-slate-950 flex items-center justify-center px-4">
-      {/* background glow */}
-      <div className="absolute inset-0 -z-10">
-        <div className="absolute -top-32 -left-32 h-80 w-80 bg-indigo-500/40 blur-3xl rounded-full" />
-        <div className="absolute -bottom-32 -right-32 h-80 w-80 bg-violet-500/40 blur-3xl rounded-full" />
-      </div>
+    <div className="min-h-screen bg-gray-100 flex justify-center px-4 py-6">
+      <div className="w-full max-w-5xl bg-white border shadow-md">
+        {/* HEADER */}
+        <div className="border-b px-6 py-4">
+          <h1 className="text-xl font-bold text-gray-800">
+            Life Spark
+          </h1>
+          <p className="text-sm text-gray-600 mt-1">
+            Name : {userName}
+          </p>
+          <p className="text-sm text-gray-600">
+            Address : {address}
+          </p>
+          <div className="flex justify-between text-sm text-gray-600 mt-2">
+            <span>Mobile No : {mobile}</span>
+            <span>Email : {email}</span>
+          </div>
+        </div>
 
-      <MotionDiv
-        initial={{ opacity: 0, y: 20, scale: 0.98 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.45 }}
-        className="max-w-3xl w-full bg-slate-900/80 backdrop-blur-xl border border-slate-800 rounded-3xl shadow-2xl p-6 md:p-8"
-      >
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <p className="text-xs text-slate-400">Life Spark</p>
-            <h1 className="text-2xl font-semibold text-white">Welcome Letter</h1>
-            <p className="text-sm text-slate-300 mt-1">
-              Dear <span className="text-indigo-400 font-medium">{userName}</span>,
-            </p>
+        {/* CONTENT */}
+        <div className="px-6 py-6 text-gray-800 space-y-4 leading-relaxed">
+          <p>
+            <strong>Life Spark</strong> would like to extend a warm and healthy
+            welcome to you.
+          </p>
+
+          <p>
+            We wish you Good Luck and expect a long-term relationship with you.
+            We are delighted that you have joined us! Your contribution is
+            important to ensure our sustained success and growth.
+          </p>
+
+          <p>
+            We hope you will receive maximum support from our entire team, and we
+            look forward to building a strong and successful association.
+          </p>
+
+          <p className="font-semibold">
+            We have a TEAM, a PLAN, and a SYSTEM in place that WORKS.
+          </p>
+
+          <p>
+            For better communication and perfect services, we request you to
+            share your valuable suggestions and feedback with us.
+          </p>
+
+          {/* TABLE */}
+          <div className="overflow-x-auto mt-6">
+            <table className="w-full border text-sm">
+              <thead className="bg-gray-100">
+                <tr>
+                  <th className="border px-3 py-2 text-left">Member ID</th>
+                  <th className="border px-3 py-2 text-left">User Name</th>
+                  <th className="border px-3 py-2 text-left">Mobile No</th>
+                  <th className="border px-3 py-2 text-left">Referrer ID</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td className="border px-3 py-2">{memberId}</td>
+                  <td className="border px-3 py-2">{userName}</td>
+                  <td className="border px-3 py-2">{mobile}</td>
+                  <td className="border px-3 py-2">{sponsorId}</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
 
-          {onBack && (
-            <button
-              onClick={onBack}
-              className="shrink-0 rounded-xl px-3 py-2 text-sm bg-slate-950 border border-slate-800 text-slate-200 hover:bg-slate-900 transition inline-flex items-center gap-2"
-            >
-              <FiArrowLeft />
-              Back
-            </button>
-          )}
-        </div>
-
-        <div className="mt-6 rounded-2xl bg-slate-950/60 border border-slate-800 p-5 text-slate-200 leading-relaxed">
-          <p className="text-sm">
-            Welcome to <span className="font-semibold">Life Spark</span>.
-            Your account has been created successfully.
+          <p className="text-xs text-gray-500 mt-6">
+            (This is a computer generated letter and does not require any
+            signature.)
           </p>
 
-          <p className="text-sm mt-4">
-            Please keep your login details safe. You registered with:
-          </p>
-          <ul className="text-sm mt-2 space-y-1 text-slate-300">
-            <li>
-              <span className="text-slate-400">Email:</span> {email}
-            </li>
-            <li>
-              <span className="text-slate-400">Invite Code:</span> {inviteCode}
-            </li>
-          </ul>
-
-          <p className="text-sm mt-4">
-            You can use your invite code to build your network. Next, you can create
-            a simple ID card for your profile.
-          </p>
-
-          <p className="text-xs text-slate-400 mt-4">
-            Note: Don’t share your password with anyone. Life Spark team will never
-            ask for it.
+          <p className="text-xs font-semibold text-gray-600">
+            CUSTOMER CARE NO : 7307017024
           </p>
         </div>
 
-        <div className="mt-6 grid sm:grid-cols-2 gap-3">
-          <button
-            onClick={onCreateIdCard}
-            className="w-full rounded-xl py-2.5 text-sm font-medium bg-slate-950 border border-slate-800 text-slate-100 flex items-center justify-center gap-2 hover:bg-slate-900 transition"
-          >
-            <FiCreditCard />
-            Create ID Card
-          </button>
-
+        {/* FOOTER */}
+        <div className="border-t px-6 py-4 flex justify-end">
           <button
             onClick={onContinue}
-            className="w-full rounded-xl py-2.5 text-sm font-medium bg-gradient-to-r from-indigo-500 to-violet-500 text-white flex items-center justify-center gap-2 hover:brightness-110 transition"
+            className="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700"
           >
-            Go to Dashboard
-            <FiArrowRight />
+            Continue to Dashboard
           </button>
         </div>
-      </MotionDiv>
+      </div>
     </div>
   );
 }

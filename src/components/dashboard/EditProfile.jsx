@@ -22,9 +22,14 @@ const emptyForm = {
 export default function EditProfile() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [msg, setMsg] = useState("");
   const [user, setUser] = useState(null);
   const [form, setForm] = useState(emptyForm);
+
+  // Profile photo is stored in the existing KYC upload endpoint under documents.profile
+  const [profilePhotoUrl, setProfilePhotoUrl] = useState("");
+  const [profilePhotoFile, setProfilePhotoFile] = useState(null);
 
   useEffect(() => {
     const token = localStorage.getItem("token");
@@ -63,6 +68,20 @@ export default function EditProfile() {
           upiNo: data.user?.upiNo || "",
           upiId: data.user?.upiId || "",
         });
+
+        // Also load existing profile photo (if uploaded via /api/kyc)
+        try {
+          const kycRes = await fetch(`${API_BASE}/api/kyc`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (kycRes.ok) {
+            const kycData = await kycRes.json();
+            const fp = kycData?.kyc?.documents?.profile?.filePath;
+            if (fp) setProfilePhotoUrl(`${API_BASE}${fp}`);
+          }
+        } catch {
+          // non-blocking
+        }
       } catch (e) {
         setMsg("Failed to load profile");
       } finally {
@@ -111,6 +130,46 @@ export default function EditProfile() {
     }
   };
 
+  const handleUploadPhoto = async () => {
+    setMsg("");
+    const token = localStorage.getItem("token");
+    if (!token) {
+      setMsg("Please login again.");
+      return;
+    }
+
+    if (!profilePhotoFile) {
+      setMsg("Please choose a photo first.");
+      return;
+    }
+
+    try {
+      setUploadingPhoto(true);
+      const fd = new FormData();
+      fd.append("profile", profilePhotoFile);
+
+      const res = await fetch(`${API_BASE}/api/kyc`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setMsg(data.message || "Photo upload failed");
+        return;
+      }
+
+      const fp = data?.kyc?.documents?.profile?.filePath;
+      if (fp) setProfilePhotoUrl(`${API_BASE}${fp}`);
+      setProfilePhotoFile(null);
+      setMsg("Profile photo uploaded successfully.");
+    } catch {
+      setMsg("Photo upload failed");
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="w-full min-h-screen bg-slate-100 flex items-center justify-center p-6">
@@ -152,6 +211,62 @@ export default function EditProfile() {
             <div className="border-b border-slate-100 pb-2 mb-4">
               <h3 className="text-sm sm:text-base font-semibold text-slate-800">Personal Information</h3>
               <p className="text-[11px] sm:text-xs text-slate-500">Basic account details.</p>
+            </div>
+
+            {/* Profile Photo */}
+            <div className="mb-6 flex flex-col sm:flex-row sm:items-center gap-4">
+              <div className="flex items-center gap-4">
+                <div className="h-20 w-20 rounded-full border border-slate-200 bg-slate-100 overflow-hidden">
+                  {profilePhotoFile ? (
+                    <img
+                      src={URL.createObjectURL(profilePhotoFile)}
+                      alt="Profile preview"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : profilePhotoUrl ? (
+                    <img
+                      src={profilePhotoUrl}
+                      alt="Profile"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="h-full w-full flex items-center justify-center text-xs text-slate-500">
+                      No Photo
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <div className="text-sm font-semibold text-slate-800">Profile Photo</div>
+                  <div className="text-[11px] text-slate-500">
+                    JPG/PNG recommended. Uploads via KYC profile image.
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-2 sm:ml-auto">
+                <label className="inline-flex items-center justify-center cursor-pointer px-4 py-2 rounded-lg text-xs sm:text-sm font-medium bg-slate-900 text-white hover:bg-slate-800">
+                  Choose Photo
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0] || null;
+                      setProfilePhotoFile(f);
+                    }}
+                  />
+                </label>
+
+                <button
+                  type="button"
+                  onClick={handleUploadPhoto}
+                  disabled={uploadingPhoto}
+                  className="px-4 py-2 rounded-lg text-xs sm:text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  {uploadingPhoto ? "Uploading..." : "Upload Photo"}
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">

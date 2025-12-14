@@ -18,6 +18,7 @@ export default function WelcomePage({
   email = "user@example.com",
   password = "password123",
   inviteCode = "LS-INV-1029",
+  onGoHome,
   onContinue,
   onViewWelcomeLetter,
   onCreateIdCard,
@@ -45,6 +46,15 @@ export default function WelcomePage({
         transition={{ duration: 0.45 }}
         className="max-w-3xl w-full bg-slate-900/80 backdrop-blur-xl border border-slate-800 rounded-3xl shadow-2xl p-6 md:p-8"
       >
+        {onGoHome && (
+          <button
+            type="button"
+            onClick={onGoHome}
+            className="mb-4 text-xs text-slate-400 hover:text-slate-200 hover:underline"
+          >
+            ← Back to Home
+          </button>
+        )}
         {/* Header */}
         <div className="flex items-center gap-4 mb-6">
           <div className="h-12 w-12 rounded-2xl bg-gradient-to-tr from-indigo-500 to-violet-500 flex items-center justify-center text-xs font-semibold text-white">

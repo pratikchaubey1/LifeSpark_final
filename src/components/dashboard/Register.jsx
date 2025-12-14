@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import {
   FiMail,
@@ -25,10 +25,54 @@ export default function OfficialRegisterPage({ onSubmit, onGoToLogin, onGoHome }
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
 
+  const [sponsorLookupLoading, setSponsorLookupLoading] = useState(false);
+  const [sponsorLookupError, setSponsorLookupError] = useState("");
+
+  useEffect(() => {
+    const code = sponsorId.trim();
+
+    // Reset when empty
+    if (!code) {
+      setSponsorName("");
+      setSponsorLookupError("");
+      setSponsorLookupLoading(false);
+      return;
+    }
+
+    // debounce
+    const t = setTimeout(async () => {
+      try {
+        setSponsorLookupLoading(true);
+        setSponsorLookupError("");
+
+        const res = await fetch(
+          `http://localhost:5000/api/auth/sponsor/${encodeURIComponent(code)}`
+        );
+        const data = await res.json();
+
+        if (!res.ok) {
+          setSponsorName("");
+          setSponsorLookupError(data.message || "Invalid invite code");
+          return;
+        }
+
+        setSponsorName(data.name || "");
+      } catch {
+        setSponsorName("");
+        setSponsorLookupError("Could not verify invite code");
+      } finally {
+        setSponsorLookupLoading(false);
+      }
+    }, 400);
+
+    return () => clearTimeout(t);
+  }, [sponsorId]);
+
   function validate() {
     const e = {};
 
     if (!sponsorId.trim()) e.sponsorId = "Invite code is required.";
+    if (sponsorLookupError) e.sponsorId = sponsorLookupError;
     if (!sponsorName.trim()) e.sponsorName = "Sponsor name is required.";
 
     if (!name.trim()) e.name = "Name is required.";
@@ -169,7 +213,13 @@ export default function OfficialRegisterPage({ onSubmit, onGoToLogin, onGoHome }
                   <input
                     type="text"
                     value={sponsorId}
-                    onChange={(e) => setSponsorId(e.target.value)}
+                    onChange={(e) => {
+                      // keep it neat: uppercase + no spaces
+                      const v = (e.target.value || "")
+                        .toUpperCase()
+                        .replace(/\s/g, "");
+                      setSponsorId(v);
+                    }}
                     className={`w-full rounded-xl border bg-slate-900/60 px-3.5 py-2.5 pr-10 text-sm placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-400 transition ${
                       errors.sponsorId
                         ? "border-red-400/70"
@@ -177,7 +227,11 @@ export default function OfficialRegisterPage({ onSubmit, onGoToLogin, onGoHome }
                     }`}
                     placeholder="e.g. LS443938"
                   />
-                  <FiCreditCard className="w-4 h-4 absolute right-3.5 top-3 text-slate-500" />
+                  {sponsorLookupLoading ? (
+                    <span className="w-4 h-4 absolute right-3.5 top-3 border-2 border-slate-500/40 border-t-slate-200 rounded-full animate-spin" />
+                  ) : (
+                    <FiCreditCard className="w-4 h-4 absolute right-3.5 top-3 text-slate-500" />
+                  )}
                 </div>
                 {errors.sponsorId && (
                   <p className="text-[11px] text-red-400 mt-1">
@@ -197,13 +251,19 @@ export default function OfficialRegisterPage({ onSubmit, onGoToLogin, onGoHome }
                   <input
                     type="text"
                     value={sponsorName}
-                    onChange={(e) => setSponsorName(e.target.value)}
+                    readOnly
                     className={`w-full rounded-xl border bg-slate-900/60 px-3.5 py-2.5 pr-10 text-sm placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-400 transition ${
                       errors.sponsorName
                         ? "border-red-400/70"
                         : "border-slate-700"
                     }`}
-                    placeholder="Sponsor's full name"
+                    placeholder={
+                      sponsorLookupLoading
+                        ? "Checking invite code..."
+                        : sponsorId
+                        ? "Sponsor will appear here"
+                        : "Enter invite code first"
+                    }
                   />
                   <FiUser className="w-4 h-4 absolute right-3.5 top-3 text-slate-500" />
                 </div>
@@ -253,8 +313,14 @@ export default function OfficialRegisterPage({ onSubmit, onGoToLogin, onGoHome }
                 <div className="relative">
                   <input
                     type="tel"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={10}
                     value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
+                    onChange={(e) => {
+                      const digitsOnly = (e.target.value || "").replace(/\D/g, "");
+                      setPhone(digitsOnly.slice(0, 10));
+                    }}
                     className={`w-full rounded-xl border bg-slate-900/60 px-3.5 py-2.5 pr-10 text-sm placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-400 transition ${
                       errors.phone ? "border-red-400/70" : "border-slate-700"
                     }`}

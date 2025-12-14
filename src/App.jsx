@@ -41,6 +41,13 @@ export default function App() {
   );
   const [welcomeData, setWelcomeData] = useState(null);
 
+  function handleLogout() {
+    localStorage.removeItem("token");
+    setIsAuthenticated(false);
+    setAuthView(null);
+    setWelcomeData(null);
+  }
+
   async function handleRegisterSubmit(payload) {
     const res = await fetch("http://localhost:5000/api/auth/register", {
       method: "POST",
@@ -167,6 +174,7 @@ export default function App() {
         email={welcomeData.email}
         password={welcomeData.password}
         inviteCode={welcomeData.inviteCode}
+        onGoHome={() => setAuthView(null)}
         onContinue={() => {
           setAuthView(null);
         }}
@@ -182,6 +190,7 @@ export default function App() {
         userName={welcomeData.name}
         email={welcomeData.email}
         inviteCode={welcomeData.inviteCode}
+        onGoHome={() => setAuthView(null)}
         onBack={() => setAuthView("welcome")}
         onCreateIdCard={() => setAuthView("idCard")}
         onContinue={() => setAuthView(null)}
@@ -195,6 +204,7 @@ export default function App() {
         userName={welcomeData.name}
         email={welcomeData.email}
         inviteCode={welcomeData.inviteCode}
+        onGoHome={() => setAuthView(null)}
         onBack={() => setAuthView("welcomeLetter")}
         onContinue={() => setAuthView(null)}
       />
@@ -209,6 +219,8 @@ export default function App() {
         setMobileOpen={setMobileOpen}
         scrollToId={scrollToId}
         NAV_ITEMS={NAV_ITEMS}
+        isAuthenticated={isAuthenticated}
+        onLogoutClick={handleLogout}
         onLoginClick={() => setAuthView("login")}
         onRegisterClick={() => setAuthView("register")}
       />
@@ -226,7 +238,7 @@ export default function App() {
         onLoginClick={() => setAuthView("login")}
         onRegisterClick={() => setAuthView("register")}
       />
-      {isAuthenticated && <MemberLayout />}
+     
     </div>
   );
 }

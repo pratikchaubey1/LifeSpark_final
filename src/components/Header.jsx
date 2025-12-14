@@ -10,6 +10,8 @@ export default function Header({
   setMobileOpen,
   scrollToId,
   NAV_ITEMS,
+  isAuthenticated,
+  onLogoutClick,
   onLoginClick,
   onRegisterClick,
 }) {
@@ -34,8 +36,9 @@ export default function Header({
         <DashBoardPage />
       </DashboardSidebar>
 
-      <header className="fixed inset-x-0 top-0 z-30 bg-white/80 backdrop-blur border-b border-slate-200">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:h-20">
+      {!sidebarOpen && (
+        <header className="fixed inset-x-0 top-0 z-50 bg-white/80 backdrop-blur border-b border-slate-200">
+          <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:h-20">
           {/* Left: dashboard hamburger + logo */}
           <div className="flex items-center gap-3">
             {/* 3-line button: opens sidebar */}
@@ -73,18 +76,50 @@ export default function Header({
             ))}
           </nav>
 
-          {/* Mobile nav toggle */}
-          <button
-            className="md:hidden inline-flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white shadow-sm"
-            onClick={() => setMobileOpen(!mobileOpen)}
-          >
-            <span className="sr-only">Toggle navigation</span>
-            <div className="space-y-1">
-              <span className="block h-0.5 w-5 rounded bg-slate-900" />
-              <span className="block h-0.5 w-5 rounded bg-slate-900" />
-              <span className="block h-0.5 w-5 rounded bg-slate-900" />
+          {/* Right side: auth (desktop) + mobile menu toggle */}
+          <div className="flex items-center gap-3">
+            <div className="hidden md:flex items-center gap-2">
+              {isAuthenticated ? (
+                <button
+                  type="button"
+                  onClick={() => onLogoutClick && onLogoutClick()}
+                  className="inline-flex items-center rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-900 shadow-sm hover:bg-slate-50"
+                >
+                  Logout
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onLoginClick && onLoginClick()}
+                    className="inline-flex items-center rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-900 shadow-sm hover:bg-slate-50"
+                  >
+                    Login
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onRegisterClick && onRegisterClick()}
+                    className="inline-flex items-center rounded-full bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-500"
+                  >
+                    Register
+                  </button>
+                </>
+              )}
             </div>
-          </button>
+
+            {/* Mobile nav toggle */}
+            <button
+              className="md:hidden inline-flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white shadow-sm"
+              onClick={() => setMobileOpen(!mobileOpen)}
+            >
+              <span className="sr-only">Toggle navigation</span>
+              <div className="space-y-1">
+                <span className="block h-0.5 w-5 rounded bg-slate-900" />
+                <span className="block h-0.5 w-5 rounded bg-slate-900" />
+                <span className="block h-0.5 w-5 rounded bg-slate-900" />
+              </div>
+            </button>
+          </div>
         </div>
 
         {/* Mobile nav dropdown */}
@@ -104,10 +139,49 @@ export default function Header({
                   {item.label}
                 </button>
               ))}
+
+              <div className="pt-2 mt-2 border-t border-slate-200 flex flex-col gap-2">
+                {isAuthenticated ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileOpen(false);
+                      onLogoutClick && onLogoutClick();
+                    }}
+                    className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 shadow-sm"
+                  >
+                    Logout
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileOpen(false);
+                        onLoginClick && onLoginClick();
+                      }}
+                      className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 shadow-sm"
+                    >
+                      Login
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileOpen(false);
+                        onRegisterClick && onRegisterClick();
+                      }}
+                      className="w-full rounded-md bg-sky-600 px-3 py-2 text-sm font-semibold text-white shadow-sm"
+                    >
+                      Register
+                    </button>
+                  </>
+                )}
+              </div>
             </nav>
           </div>
         )}
-      </header>
+        </header>
+      )}
     </>
   );
 }

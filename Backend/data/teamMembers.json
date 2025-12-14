@@ -1,0 +1,50 @@
+[
+  {
+    "id": "team-1",
+    "name": "Mr. Raju Yadav",
+    "role": "Post-Basic | From Bihar",
+    "photoUrl": ""
+  },
+  {
+    "id": "team-2",
+    "name": "Mr. Sushil Yadav",
+    "role": "Post-Basic | From U.P.",
+    "photoUrl": ""
+  },
+  {
+    "id": "team-3",
+    "name": "Mr. Shiv Kumar",
+    "role": "Post-Basic | From Bihar, Rajgir",
+    "photoUrl": ""
+  },
+  {
+    "id": "team-4",
+    "name": "Mr. Amresh Kumar Pal",
+    "role": "Post-Basic | From Mirzapur",
+    "photoUrl": ""
+  },
+  {
+    "id": "team-5",
+    "name": "Mr. Raj Bijendra Yadav (Biltu)",
+    "role": "Post-Basic | From Bihar",
+    "photoUrl": ""
+  },
+  {
+    "id": "team-6",
+    "name": "Mr. Gopal Sharan",
+    "role": "Post-Basic | From Bihar",
+    "photoUrl": ""
+  },
+  {
+    "id": "team-7",
+    "name": "Mr. Saroj Kumar",
+    "role": "Post-Basic | From Bihar",
+    "photoUrl": ""
+  },
+  {
+    "id": "team-8",
+    "name": "Mr. Rajkishor Prasad",
+    "role": "Post-Basic | From Bihar",
+    "photoUrl": ""
+  }
+]

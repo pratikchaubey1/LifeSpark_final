@@ -5,6 +5,7 @@ import TeamBusiness from "./MyTeamBusiness/TeamBusiness";
 import RankRewardBusiness from "./MyTeamBusiness/RankRewardBusiness";
 import FreedomBusiness from "./MyTeamBusiness/FreedomBusiness";
 import EditProfile from "./EditProfile";
+import EditPassword from "./EditPassword";
 import EditBankDetail from "./Editbankdetail";
 import ImageUpload from "./Imageuploader";
 import IncomeReport from "./IncomeReport";
@@ -12,6 +13,8 @@ import Withdraw from "./Withdraw";
 import TransferPin from "./e-pin/TransferPin";
 import TransferToUser from "./e-pin/TransferToUser";
 import UsedPin from "./e-pin/UsedPin";
+import WelcomeLetter from "./WelcomeLetter";
+import IdCardPage from "./CreateIdCard";
 
 const API_BASE = "http://localhost:5000";
 
@@ -22,7 +25,7 @@ const DASHBOARD_ITEMS = [
       { label: "Edit Profile" },
       { label: "KYC Upload" },
       { label: "Edit Password" },
-      { label: "Edit Bank Details" },
+      { label: "Add Bank Details" },
       { label: "Welcome Letter" },
       { label: "Create ID Card" },
     ],
@@ -67,8 +70,8 @@ export default function DashboardSidebar({
   open = true,
   onClose,
   children,
-  onLoginClick,
-  onRegisterClick,
+  onLoginClick: _onLoginClick,
+  onRegisterClick: _onRegisterClick,
 }) {
   const [collapsed, setCollapsed] = useState(false); // 🔑 ONLY NEW STATE
   const [openParent, setOpenParent] = useState(null);
@@ -77,6 +80,7 @@ export default function DashboardSidebar({
     typeof window !== "undefined" ? !!localStorage.getItem("token") : false
   );
   const [role, setRole] = useState(null);
+  const [profileUser, setProfileUser] = useState(null);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow || "";
@@ -85,14 +89,18 @@ export default function DashboardSidebar({
       const token = localStorage.getItem("token");
       setIsLoggedIn(!!token);
 
-      if (open && token) {
+      // Fetch profile whenever we might need it (menu open or a panel is active).
+      if (token && (open || activePanel) && !profileUser) {
         (async () => {
           try {
             const res = await fetch(`${API_BASE}/api/profile`, {
               headers: { Authorization: `Bearer ${token}` },
             });
             const data = await res.json();
-            if (res.ok) setRole(data.user?.role || "member");
+            if (res.ok) {
+              setRole(data.user?.role || "member");
+              setProfileUser(data.user || null);
+            }
           } catch {}
         })();
       }
@@ -102,50 +110,139 @@ export default function DashboardSidebar({
     return () => {
       document.body.style.overflow = previousOverflow;
     };
-  }, [open]);
+  }, [open, activePanel, profileUser]);
 
   const handleParentClick = (label, hasChildren) => {
     if (collapsed) return;
     if (hasChildren) {
       setOpenParent((prev) => (prev === label ? null : label));
-    } else {
-      if (label === "Active ID") setActivePanel("activate-id");
-      else if (label === "Withdraw") setActivePanel("withdraw");
+      return;
+    }
+
+    if (label === "Active ID") {
+      setActivePanel("activate-id");
+      onClose?.();
+      return;
+    }
+
+    if (label === "Withdraw") {
+      setActivePanel("withdraw");
+      onClose?.();
+      return;
     }
   };
 
   const handleChildClick = (parentLabel, childLabel) => {
     if (parentLabel === "Profile") {
-      if (childLabel === "Edit Profile") return setActivePanel("edit-profile");
-      if (childLabel === "KYC Upload") return setActivePanel("kyc-upload");
-      if (childLabel === "Edit Bank Details")
-        return setActivePanel("edit-bank-details");
+      if (childLabel === "Edit Profile") {
+        setActivePanel("edit-profile");
+        onClose?.();
+        return;
+      }
+      if (childLabel === "KYC Upload") {
+        setActivePanel("kyc-upload");
+        onClose?.();
+        return;
+      }
+      if (childLabel === "Edit Password") {
+        setActivePanel("edit-password");
+        onClose?.();
+        return;
+      }
+      if (childLabel === "Edit Bank Details") {
+        setActivePanel("edit-bank-details");
+        onClose?.();
+        return;
+      }
+      if (childLabel === "Welcome Letter") {
+        setActivePanel("welcome-letter");
+        onClose?.();
+        return;
+      }
+      if (childLabel === "Create ID Card") {
+        setActivePanel("id-card");
+        onClose?.();
+        return;
+      }
     }
 
     if (parentLabel === "ePin") {
-      if (childLabel === "Generate ePin") return setActivePanel("epin-generate");
-      if (childLabel === "ePin Transfer") return setActivePanel("epin-transfer");
-      if (childLabel === "ePin Report") return setActivePanel("epin-report");
+      if (childLabel === "Generate ePin") {
+        setActivePanel("epin-generate");
+        onClose?.();
+        return;
+      }
+      if (childLabel === "ePin Transfer") {
+        setActivePanel("epin-transfer");
+        onClose?.();
+        return;
+      }
+      if (childLabel === "ePin Report") {
+        setActivePanel("epin-report");
+        onClose?.();
+        return;
+      }
     }
 
     if (parentLabel === "My Team Business Support") {
-      if (childLabel === "Team Business") return setActivePanel("team-business");
-      if (childLabel === "Rank Reward Business")
-        return setActivePanel("rank-reward-business");
-      if (childLabel === "Freedom Business")
-        return setActivePanel("freedom-business");
+      if (childLabel === "Team Business") {
+        setActivePanel("team-business");
+        onClose?.();
+        return;
+      }
+      if (childLabel === "Rank Reward Business") {
+        setActivePanel("rank-reward-business");
+        onClose?.();
+        return;
+      }
+      if (childLabel === "Freedom Business") {
+        setActivePanel("freedom-business");
+        onClose?.();
+        return;
+      }
     }
 
     if (parentLabel === "Income / Reports") {
-      if (childLabel === "Income Report") return setActivePanel("income-report");
+      if (childLabel === "Income Report") {
+        setActivePanel("income-report");
+        onClose?.();
+        return;
+      }
     }
   };
 
   const renderRightPanelContent = () => {
     if (activePanel === "activate-id") return <ActivateID compact />;
     if (activePanel === "edit-profile") return <EditProfile />;
+    if (activePanel === "edit-password") return <EditPassword />;
     if (activePanel === "kyc-upload") return <ImageUpload />;
     if (activePanel === "edit-bank-details") return <EditBankDetail />;
+
+    if (activePanel === "welcome-letter") {
+      return (
+        <WelcomeLetter
+          userName={profileUser?.name || "Member"}
+          email={profileUser?.email || ""}
+          inviteCode={profileUser?.inviteCode || profileUser?.id || ""}
+          onBack={() => setActivePanel(null)}
+          onCreateIdCard={() => setActivePanel("id-card")}
+          onContinue={() => setActivePanel(null)}
+        />
+      );
+    }
+
+    if (activePanel === "id-card") {
+      return (
+        <IdCardPage
+          userName={profileUser?.name || "Member"}
+          email={profileUser?.email || ""}
+          inviteCode={profileUser?.inviteCode || profileUser?.id || ""}
+          onBack={() => setActivePanel("welcome-letter")}
+          onContinue={() => setActivePanel(null)}
+        />
+      );
+    }
+
     if (activePanel === "withdraw") return <Withdraw />;
     if (activePanel === "epin-generate") return <TransferPin />;
     if (activePanel === "epin-transfer") return <TransferToUser />;
@@ -164,34 +261,57 @@ export default function DashboardSidebar({
     ? DASHBOARD_ITEMS
     : DASHBOARD_ITEMS.filter((i) => i.label !== "ePin");
 
-  if (!open) return null;
+  // Keep the selected right-panel content visible even after the sidebar closes.
+  if (!open && !activePanel) return null;
 
   return (
     <>
       {/* Sidebar */}
-      <aside
-        className={`
-          fixed inset-y-0 left-0 z-50
-          ${collapsed ? "w-[4vw] min-w-[48px]" : "w-[80vw] md:w-72"}
-          bg-slate-900 text-slate-50
-          shadow-2xl flex flex-col
-          transition-all duration-300
-        `}
-      >
+      {open && (
+        <aside
+          className={`
+            fixed inset-y-0 left-0 z-50
+            ${collapsed ? "w-[4vw] min-w-[48px]" : "w-[80vw] md:w-72"}
+            bg-slate-900 text-slate-50
+            shadow-2xl flex flex-col
+            transition-all duration-300
+          `}
+        >
         {/* Header */}
         <div className="flex items-center justify-between px-4 h-16 border-b border-slate-800">
           {!collapsed && (
             <span className="text-sm font-semibold uppercase">Member Menu</span>
           )}
 
-          {/* ARROW BUTTON (REPLACES ❌) */}
-          <button
-            onClick={() => setCollapsed(!collapsed)}
-            className="h-8 w-8 rounded-full flex items-center justify-center hover:bg-slate-800 text-xl"
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          >
-            {collapsed ? "›" : "‹"}
-          </button>
+          <div className="flex items-center gap-2">
+            {/* COLLAPSE */}
+            <button
+              type="button"
+              onClick={() => setCollapsed(!collapsed)}
+              className="h-8 w-8 rounded-full flex items-center justify-center hover:bg-slate-800 text-xl"
+              title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            >
+              {collapsed ? "›" : "‹"}
+            </button>
+
+            {/* CLOSE (only when used as an overlay) */}
+            {onClose && (
+              <button
+                type="button"
+                onClick={() => {
+                  // On mobile, the close button should take you back to the main/dashboard home view
+                  // (i.e., clear any selected panel) and then close the sidebar.
+                  setActivePanel(null);
+                  setOpenParent(null);
+                  onClose();
+                }}
+                className="h-8 w-8 rounded-full flex items-center justify-center hover:bg-slate-800 text-xl"
+                title="Close menu"
+              >
+                ×
+              </button>
+            )}
+          </div>
         </div>
 
         {/* NAV */}
@@ -233,19 +353,38 @@ export default function DashboardSidebar({
             })}
           </nav>
         )}
-      </aside>
+        </aside>
+      )}
 
       {/* Right panel */}
       <section
         className={`
           fixed inset-y-0 right-0 z-40
-          ${collapsed ? "left-[4vw] min-left-[48px]" : "left-[80vw] md:left-72"}
+          ${
+            open
+              ? collapsed
+                ? "left-[4vw] min-left-[48px]"
+                : "left-[80vw] md:left-72"
+              : "left-0"
+          }
           bg-slate-950/95 text-slate-50
           border-l border-slate-800
           overflow-y-auto p-4 md:p-6
           transition-all duration-300
         `}
       >
+        {!open && activePanel && (
+          <div className="mb-3">
+            <button
+              type="button"
+              onClick={() => setActivePanel(null)}
+              className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-slate-100 hover:bg-slate-800"
+            >
+              Back to Dashboard
+            </button>
+          </div>
+        )}
+
         {renderRightPanelContent()}
       </section>
     </>

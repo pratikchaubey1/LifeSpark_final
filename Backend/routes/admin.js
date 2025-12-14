@@ -10,6 +10,8 @@ const EPINS_PATH = path.join(__dirname, '..', 'data', 'epins.json');
 const EPIN_TRANSFERS_PATH = path.join(__dirname, '..', 'data', 'epinTransfers.json');
 const KYC_PATH = path.join(__dirname, '..', 'data', 'kyc.json');
 const WITHDRAWALS_PATH = path.join(__dirname, '..', 'data', 'withdrawals.json');
+const COMPANY_TEAM_PATH = path.join(__dirname, '..', 'data', 'teamMembers.json');
+const PROJECTS_PATH = path.join(__dirname, '..', 'data', 'projects.json');
 const JWT_SECRET = process.env.JWT_SECRET || 'supersecret_jwt_key_change_me';
 
 function loadUsers() {
@@ -34,6 +36,10 @@ function loadKyc() {
   } catch (e) {
     return [];
   }
+}
+
+function saveKyc(records) {
+  fs.writeFileSync(KYC_PATH, JSON.stringify(records, null, 2));
 }
 
 function loadWithdrawals() {
@@ -105,6 +111,12 @@ function generateUserId(users) {
   return id;
 }
 
+const REFERRAL_BONUS = Number(process.env.REFERRAL_BONUS || 6);
+
+function normalizeInviteCode(v) {
+  return String(v || '').trim().toUpperCase();
+}
+
 // Simple admin login: username: admin, password: admin123
 router.post('/login', (req, res) => {
   const { username, password } = req.body || {};
@@ -159,6 +171,100 @@ function assertUnique(users, field, value, currentUserId) {
   }
   return null;
 }
+
+function loadCompanyTeam() {
+  if (!fs.existsSync(COMPANY_TEAM_PATH)) return [];
+  const raw = fs.readFileSync(COMPANY_TEAM_PATH, 'utf-8');
+  try {
+    const arr = JSON.parse(raw || '[]');
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveCompanyTeam(members) {
+  fs.writeFileSync(COMPANY_TEAM_PATH, JSON.stringify(members, null, 2));
+}
+
+function generateTeamMemberId() {
+  return `team-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function loadProjects() {
+  if (!fs.existsSync(PROJECTS_PATH)) return [];
+  const raw = fs.readFileSync(PROJECTS_PATH, 'utf-8');
+  try {
+    const arr = JSON.parse(raw || '[]');
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveProjects(projects) {
+  fs.writeFileSync(PROJECTS_PATH, JSON.stringify(projects, null, 2));
+}
+
+function generateProjectId() {
+  return `project-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+// Public landing-page company team (Admin can update anytime)
+router.get('/team-members', adminAuth, (req, res) => {
+  const members = loadCompanyTeam();
+  return res.json({ members });
+});
+
+// Landing-page projects (Admin can update anytime)
+router.get('/projects', adminAuth, (req, res) => {
+  const projects = loadProjects();
+  return res.json({ projects });
+});
+
+// Replace the whole projects list
+router.put('/projects', adminAuth, (req, res) => {
+  const incoming = req.body?.projects;
+  if (!Array.isArray(incoming)) {
+    return res.status(400).json({ message: 'projects must be an array' });
+  }
+
+  const sanitized = incoming
+    .map((p) => {
+      const id = String(p?.id || '').trim() || generateProjectId();
+      const title = String(p?.title || '').trim();
+      const desc = String(p?.desc || '').trim();
+
+      return { id, title, desc };
+    })
+    .filter((p) => p.title);
+
+  saveProjects(sanitized);
+  return res.json({ projects: sanitized });
+});
+
+// Replace the whole list (simplest admin UI)
+router.put('/team-members', adminAuth, (req, res) => {
+  const incoming = req.body?.members;
+  if (!Array.isArray(incoming)) {
+    return res.status(400).json({ message: 'members must be an array' });
+  }
+
+  const sanitized = incoming
+    .map((m) => {
+      const id = String(m?.id || '').trim() || generateTeamMemberId();
+      const name = String(m?.name || '').trim();
+      const role = String(m?.role || '').trim();
+      const photoUrl = String(m?.photoUrl || '').trim();
+
+      return { id, name, role, photoUrl };
+    })
+    .filter((m) => m.name);
+
+  saveCompanyTeam(sanitized);
+  return res.json({ members: sanitized });
+});
+
 // Create a new member from admin panel
 // Note: This is separate from /api/auth/register and is intended for "company dedicated" creation.
 router.post('/users', adminAuth, (req, res) => {
@@ -174,6 +280,17 @@ router.post('/users', adminAuth, (req, res) => {
     return res.status(409).json({ message: 'Email already registered' });
   }
 
+  // If admin provides a sponsorId (invite code), validate it and auto-fill sponsorName.
+  const sponsorCode = normalizeInviteCode(sponsorId);
+  const hasSponsor = !!sponsorCode && sponsorCode !== 'WSE-COMPANY';
+  const sponsorUser = hasSponsor
+    ? users.find((u) => normalizeInviteCode(u.inviteCode) === sponsorCode)
+    : null;
+
+  if (hasSponsor && !sponsorUser) {
+    return res.status(400).json({ message: 'Invalid invite code' });
+  }
+
   const inviteCode = generateInviteCode(users);
 
   const newUser = {
@@ -185,8 +302,8 @@ router.post('/users', adminAuth, (req, res) => {
     password,
     phone: phone || '',
     address: address || '',
-    sponsorId: sponsorId || 'WSE-COMPANY',
-    sponsorName: sponsorName || 'WSE Company',
+    sponsorId: sponsorUser ? sponsorCode : (sponsorId || 'WSE-COMPANY'),
+    sponsorName: sponsorUser ? sponsorUser.name : (sponsorName || 'WSE Company'),
     inviteCode,
     role: 'member',
     roleAssignedBy: 'admin',
@@ -221,6 +338,19 @@ router.post('/users', adminAuth, (req, res) => {
       branchName: '',
     },
   };
+
+  // Track direct invite + credit referral bonus (same rule as normal register)
+  if (sponsorUser) {
+    if (!Array.isArray(sponsorUser.directInviteIds)) {
+      sponsorUser.directInviteIds = [];
+    }
+    sponsorUser.directInviteIds.push(newUser.id);
+
+    const bonus = Number.isFinite(REFERRAL_BONUS) ? REFERRAL_BONUS : 6;
+    sponsorUser.balance = (sponsorUser.balance || 0) + bonus;
+    sponsorUser.totalIncome = (sponsorUser.totalIncome || 0) + bonus;
+    sponsorUser.referralIncome = (sponsorUser.referralIncome || 0) + bonus;
+  }
 
   users.push(newUser);
   saveUsers(users);
@@ -350,6 +480,10 @@ router.get('/kyc', adminAuth, (req, res) => {
     const user = users.find((u) => u.id === k.userId);
     return {
       ...k,
+      status: k.status || 'pending',
+      adminRemark: k.adminRemark || '',
+      reviewedAt: k.reviewedAt || null,
+      reviewedBy: k.reviewedBy || null,
       user: user
         ? {
             id: user.id,
@@ -363,6 +497,57 @@ router.get('/kyc', adminAuth, (req, res) => {
   });
 
   res.json({ kycs: result });
+});
+
+// Update KYC review status/remark (admin-only)
+router.put('/kyc/:userId', adminAuth, (req, res) => {
+  const userId = String(req.params.userId || '').trim();
+  if (!userId) return res.status(400).json({ message: 'userId is required' });
+
+  const users = loadUsers();
+  const kycs = loadKyc();
+  const idx = kycs.findIndex((k) => String(k.userId) === userId);
+  if (idx === -1) return res.status(404).json({ message: 'KYC record not found for this userId' });
+
+  const allowedStatuses = new Set(['pending', 'approved', 'rejected']);
+  const nextStatus = req.body?.status !== undefined ? String(req.body.status) : undefined;
+  if (nextStatus !== undefined && !allowedStatuses.has(nextStatus)) {
+    return res.status(400).json({ message: 'Invalid status. Allowed: pending, approved, rejected' });
+  }
+
+  const nextRemark = req.body?.adminRemark !== undefined ? String(req.body.adminRemark) : undefined;
+
+  const prev = kycs[idx];
+  const didChange = nextStatus !== undefined || nextRemark !== undefined;
+
+  const updated = {
+    ...prev,
+    status: nextStatus !== undefined ? nextStatus : (prev.status || 'pending'),
+    adminRemark: nextRemark !== undefined ? nextRemark : (prev.adminRemark || ''),
+    // Keep updatedAt as "last modified" (upload OR admin review)
+    updatedAt: didChange ? new Date().toISOString() : (prev.updatedAt || null),
+    reviewedAt: didChange ? new Date().toISOString() : (prev.reviewedAt || null),
+    reviewedBy: didChange ? 'admin' : (prev.reviewedBy || null),
+  };
+
+  kycs[idx] = updated;
+  saveKyc(kycs);
+
+  const user = users.find((u) => u.id === userId);
+  return res.json({
+    kyc: {
+      ...updated,
+      user: user
+        ? {
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            phone: user.phone || '',
+            role: user.role || 'member',
+          }
+        : null,
+    },
+  });
 });
 
 // Withdrawal requests for admin

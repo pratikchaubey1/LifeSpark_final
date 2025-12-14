@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 /**
  * Final AdminPage.jsx (single-file)
@@ -113,6 +114,16 @@ function StatCard({ title, value }) {
 
 /* -------------------- Main component -------------------- */
 export default function AdminPage() {
+  const navigate = useNavigate();
+
+  function goHome() {
+    try {
+      navigate("/");
+    } catch (e) {
+      window.location.href = "/";
+    }
+  }
+
   // Auth & tokens
   const [username, setUsername] = useState("admin");
   const [password, setPassword] = useState("admin123");
@@ -123,6 +134,8 @@ export default function AdminPage() {
   const [epins, setEpins] = useState([]);
   const [kycs, setKycs] = useState([]);
   const [withdrawals, setWithdrawals] = useState([]);
+  const [companyTeamMembers, setCompanyTeamMembers] = useState([]);
+  const [publicProjects, setPublicProjects] = useState([]);
 
   // ui
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -141,6 +154,16 @@ export default function AdminPage() {
   const [loadingKycs, setLoadingKycs] = useState(false);
   const [loadingWithdrawals, setLoadingWithdrawals] = useState(false);
   const [approvingWithdrawalId, setApprovingWithdrawalId] = useState(null);
+  const [loadingCompanyTeam, setLoadingCompanyTeam] = useState(false);
+  const [savingCompanyTeam, setSavingCompanyTeam] = useState(false);
+  const [loadingPublicProjects, setLoadingPublicProjects] = useState(false);
+  const [savingPublicProjects, setSavingPublicProjects] = useState(false);
+
+  // kyc: search + edit/review
+  const [kycSearchUserId, setKycSearchUserId] = useState("");
+  const [expandedKycUserId, setExpandedKycUserId] = useState(null);
+  const [kycEdits, setKycEdits] = useState({}); // { [userId]: { status, adminRemark } }
+  const [savingKycUserId, setSavingKycUserId] = useState(null);
 
   // admin: create member
   const [creatingMember, setCreatingMember] = useState(false);
@@ -414,6 +437,66 @@ export default function AdminPage() {
     }
   }
 
+  function openKycEditor(k) {
+    const userId = k?.user?.id || k?.userId;
+    if (!userId) return;
+
+    setExpandedKycUserId((prev) => (prev === userId ? null : userId));
+
+    setKycEdits((prev) => {
+      if (prev[userId]) return prev;
+      return {
+        ...prev,
+        [userId]: {
+          status: k?.status || "pending",
+          adminRemark: k?.adminRemark || "",
+        },
+      };
+    });
+  }
+
+  function updateKycEdit(userId, field, value) {
+    setKycEdits((prev) => ({
+      ...prev,
+      [userId]: {
+        ...(prev[userId] || { status: "pending", adminRemark: "" }),
+        [field]: value,
+      },
+    }));
+  }
+
+  async function saveKycEdit(userId) {
+    if (!adminToken || !userId) return;
+    const payload = kycEdits[userId];
+    if (!payload) return;
+
+    setSavingKycUserId(userId);
+    setError(null);
+    try {
+      const res = await fetch(`${API_BASE}/admin/kyc/${userId}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({
+          status: payload.status,
+          adminRemark: payload.adminRemark,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Failed to update KYC");
+
+      const updated = data.kyc;
+      setKycs((prev) => prev.map((k) => (String(k.userId) === String(updated.userId) ? updated : k)));
+      setExpandedKycUserId(null);
+    } catch (err) {
+      setError(err.message || "Failed to update KYC");
+    } finally {
+      setSavingKycUserId(null);
+    }
+  }
+
   async function fetchWithdrawals(token) {
     if (!token) return;
     setLoadingWithdrawals(true);
@@ -429,6 +512,88 @@ export default function AdminPage() {
       setError(err.message || "Failed to fetch withdrawals");
     } finally {
       setLoadingWithdrawals(false);
+    }
+  }
+
+  async function fetchCompanyTeam(token) {
+    if (!token) return;
+    setLoadingCompanyTeam(true);
+    setError(null);
+    try {
+      const res = await fetch(`${API_BASE}/admin/team-members`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Failed to fetch company team");
+      setCompanyTeamMembers(Array.isArray(data.members) ? data.members : []);
+    } catch (err) {
+      setError(err.message || "Failed to fetch company team");
+    } finally {
+      setLoadingCompanyTeam(false);
+    }
+  }
+
+  async function saveCompanyTeam() {
+    if (!adminToken) return;
+    setSavingCompanyTeam(true);
+    setError(null);
+    try {
+      const res = await fetch(`${API_BASE}/admin/team-members`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ members: companyTeamMembers }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Failed to save company team");
+      setCompanyTeamMembers(Array.isArray(data.members) ? data.members : companyTeamMembers);
+    } catch (err) {
+      setError(err.message || "Failed to save company team");
+    } finally {
+      setSavingCompanyTeam(false);
+    }
+  }
+
+  async function fetchPublicProjects(token) {
+    if (!token) return;
+    setLoadingPublicProjects(true);
+    setError(null);
+    try {
+      const res = await fetch(`${API_BASE}/admin/projects`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Failed to fetch projects");
+      setPublicProjects(Array.isArray(data.projects) ? data.projects : []);
+    } catch (err) {
+      setError(err.message || "Failed to fetch projects");
+    } finally {
+      setLoadingPublicProjects(false);
+    }
+  }
+
+  async function savePublicProjects() {
+    if (!adminToken) return;
+    setSavingPublicProjects(true);
+    setError(null);
+    try {
+      const res = await fetch(`${API_BASE}/admin/projects`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ projects: publicProjects }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Failed to save projects");
+      setPublicProjects(Array.isArray(data.projects) ? data.projects : publicProjects);
+    } catch (err) {
+      setError(err.message || "Failed to save projects");
+    } finally {
+      setSavingPublicProjects(false);
     }
   }
 
@@ -594,6 +759,12 @@ export default function AdminPage() {
     if (page === "withdrawals" && withdrawals.length === 0 && adminToken) {
       fetchWithdrawals(adminToken);
     }
+    if (page === "company-team" && companyTeamMembers.length === 0 && adminToken) {
+      fetchCompanyTeam(adminToken);
+    }
+    if (page === "projects" && publicProjects.length === 0 && adminToken) {
+      fetchPublicProjects(adminToken);
+    }
   }
 
   /* -------------------- Render -------------------- */
@@ -601,6 +772,13 @@ export default function AdminPage() {
     return (
       <div className="min-h-screen bg-white flex items-center justify-center p-6">
         <div className="w-full max-w-md bg-white border rounded shadow p-6">
+          <button
+            type="button"
+            onClick={goHome}
+            className="mb-3 text-xs text-slate-600 hover:text-slate-900 hover:underline"
+          >
+            ← Back to Home
+          </button>
           <h1 className="text-2xl font-semibold mb-4 text-slate-800">Admin Login</h1>
 
           {error && <div className="mb-3 text-sm text-red-700 bg-red-50 p-2 rounded border">{error}</div>}
@@ -644,6 +822,8 @@ export default function AdminPage() {
         <nav className="flex-1 space-y-1">
           <SidebarButton label="Dashboard" active={currentPage === "dashboard"} icon={<IconHome />} onClick={() => openPage("dashboard")} />
           <SidebarButton label="Members" active={currentPage === "members"} icon={<IconUsers />} onClick={() => openPage("members")} />
+          <SidebarButton label="Company Team" active={currentPage === "company-team"} icon={<IconUsers />} onClick={() => openPage("company-team")} />
+          <SidebarButton label="Projects (Public)" active={currentPage === "projects"} icon={<IconFile />} onClick={() => openPage("projects")} />
           <SidebarButton label="Bank Details" active={currentPage === "bank"} icon={<IconBank />} onClick={() => openPage("bank")} />
           <SidebarButton label="KYC" active={currentPage === "kyc"} icon={<IconFile />} onClick={() => openPage("kyc")} />
           <SidebarButton label="Withdrawals" active={currentPage === "withdrawals"} icon={<IconDollar />} onClick={() => openPage("withdrawals")} />
@@ -674,7 +854,16 @@ export default function AdminPage() {
             <button className="md:hidden p-2 bg-white border rounded" onClick={() => setSidebarOpen((s) => !s)}><IconMenu /></button>
             <h1 className="text-2xl font-semibold">Admin Dashboard</h1>
           </div>
-          <div className="text-sm text-slate-600">{siteName}</div>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={goHome}
+              className="text-sm font-semibold text-slate-700 hover:text-slate-900"
+            >
+              ← Back to Home
+            </button>
+            <div className="text-sm text-slate-600">{siteName}</div>
+          </div>
         </div>
 
         <div className="bg-white border rounded-lg p-4">
@@ -899,6 +1088,249 @@ export default function AdminPage() {
             </div>
           )}
 
+          {/* Company Team page (Landing page team members) */}
+          {currentPage === "company-team" && (
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="text-lg font-semibold">Company Team (Public)</h2>
+                <div className="text-xs text-slate-500">{companyTeamMembers.length} members</div>
+              </div>
+
+              <div className="flex flex-col md:flex-row gap-2 mb-4">
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => fetchCompanyTeam(adminToken)}
+                    className="border px-4 py-2 rounded"
+                  >
+                    Refresh
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCompanyTeamMembers((prev) => [
+                        ...prev,
+                        {
+                          id: `team-${Date.now()}`,
+                          name: "",
+                          role: "",
+                          photoUrl: "",
+                        },
+                      ])
+                    }
+                    className="border px-4 py-2 rounded"
+                  >
+                    Add
+                  </button>
+                </div>
+
+                <div className="flex-1" />
+
+                <button
+                  type="button"
+                  onClick={saveCompanyTeam}
+                  disabled={savingCompanyTeam}
+                  className="bg-blue-600 text-white px-4 py-2 rounded disabled:opacity-60"
+                >
+                  {savingCompanyTeam ? "Saving..." : "Save"}
+                </button>
+              </div>
+
+              {loadingCompanyTeam ? (
+                <div className="text-sm text-slate-500">Loading company team...</div>
+              ) : (
+                <div className="overflow-auto max-h-[60vh] border rounded">
+                  <table className="min-w-full text-sm">
+                    <thead className="bg-slate-50 sticky top-0">
+                      <tr>
+                        <th className="p-3 text-left">Preview</th>
+                        <th className="p-3 text-left">Name</th>
+                        <th className="p-3 text-left">Role</th>
+                        <th className="p-3 text-left">Photo URL</th>
+                        <th className="p-3 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {companyTeamMembers.map((m, idx) => (
+                        <tr key={m.id || idx} className="border-t hover:bg-slate-50">
+                          <td className="p-3">
+                            <div className="h-10 w-10 rounded-lg overflow-hidden border bg-slate-100">
+                              {m.photoUrl ? (
+                                <img src={m.photoUrl} alt={m.name || ""} className="h-full w-full object-cover" />
+                              ) : null}
+                            </div>
+                          </td>
+                          <td className="p-3">
+                            <input
+                              value={m.name || ""}
+                              onChange={(e) =>
+                                setCompanyTeamMembers((prev) =>
+                                  prev.map((x, i) => (i === idx ? { ...x, name: e.target.value } : x))
+                                )
+                              }
+                              className="w-full border rounded px-3 py-2 text-sm"
+                              placeholder="Member name"
+                            />
+                          </td>
+                          <td className="p-3">
+                            <input
+                              value={m.role || ""}
+                              onChange={(e) =>
+                                setCompanyTeamMembers((prev) =>
+                                  prev.map((x, i) => (i === idx ? { ...x, role: e.target.value } : x))
+                                )
+                              }
+                              className="w-full border rounded px-3 py-2 text-sm"
+                              placeholder="Role / subtitle"
+                            />
+                          </td>
+                          <td className="p-3">
+                            <input
+                              value={m.photoUrl || ""}
+                              onChange={(e) =>
+                                setCompanyTeamMembers((prev) =>
+                                  prev.map((x, i) => (i === idx ? { ...x, photoUrl: e.target.value } : x))
+                                )
+                              }
+                              className="w-full border rounded px-3 py-2 text-sm font-mono"
+                              placeholder="https://..."
+                            />
+                          </td>
+                          <td className="p-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setCompanyTeamMembers((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                              className="border px-3 py-2 rounded text-sm hover:bg-white"
+                            >
+                              Delete
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+
+                      {companyTeamMembers.length === 0 && (
+                        <tr>
+                          <td colSpan={5} className="p-6 text-center text-slate-500">
+                            No team members yet.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Projects page (Landing page projects) */}
+          {currentPage === "projects" && (
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="text-lg font-semibold">Projects (Public)</h2>
+                <div className="text-xs text-slate-500">{publicProjects.length} projects</div>
+              </div>
+
+              <div className="flex flex-col md:flex-row gap-2 mb-4">
+                <div className="flex gap-2">
+                  <button onClick={() => fetchPublicProjects(adminToken)} className="border px-4 py-2 rounded">
+                    Refresh
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPublicProjects((prev) => [
+                        ...prev,
+                        {
+                          id: `project-${Date.now()}`,
+                          title: "",
+                          desc: "",
+                        },
+                      ])
+                    }
+                    className="border px-4 py-2 rounded"
+                  >
+                    Add
+                  </button>
+                </div>
+
+                <div className="flex-1" />
+
+                <button
+                  type="button"
+                  onClick={savePublicProjects}
+                  disabled={savingPublicProjects}
+                  className="bg-blue-600 text-white px-4 py-2 rounded disabled:opacity-60"
+                >
+                  {savingPublicProjects ? "Saving..." : "Save"}
+                </button>
+              </div>
+
+              {loadingPublicProjects ? (
+                <div className="text-sm text-slate-500">Loading projects...</div>
+              ) : (
+                <div className="overflow-auto max-h-[60vh] border rounded">
+                  <table className="min-w-full text-sm">
+                    <thead className="bg-slate-50 sticky top-0">
+                      <tr>
+                        <th className="p-3 text-left">Title</th>
+                        <th className="p-3 text-left">Description</th>
+                        <th className="p-3 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {publicProjects.map((p, idx) => (
+                        <tr key={p.id || idx} className="border-t hover:bg-slate-50">
+                          <td className="p-3">
+                            <input
+                              value={p.title || ""}
+                              onChange={(e) =>
+                                setPublicProjects((prev) =>
+                                  prev.map((x, i) => (i === idx ? { ...x, title: e.target.value } : x))
+                                )
+                              }
+                              className="w-full border rounded px-3 py-2 text-sm"
+                              placeholder="Project title"
+                            />
+                          </td>
+                          <td className="p-3">
+                            <input
+                              value={p.desc || ""}
+                              onChange={(e) =>
+                                setPublicProjects((prev) =>
+                                  prev.map((x, i) => (i === idx ? { ...x, desc: e.target.value } : x))
+                                )
+                              }
+                              className="w-full border rounded px-3 py-2 text-sm"
+                              placeholder="Short description"
+                            />
+                          </td>
+                          <td className="p-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() => setPublicProjects((prev) => prev.filter((_, i) => i !== idx))}
+                              className="border px-3 py-2 rounded text-sm hover:bg-white"
+                            >
+                              Delete
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+
+                      {publicProjects.length === 0 && (
+                        <tr>
+                          <td colSpan={3} className="p-6 text-center text-slate-500">
+                            No projects yet.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Bank Details page */}
           {currentPage === "bank" && (
             <div>
@@ -977,8 +1409,26 @@ export default function AdminPage() {
                 <div className="text-xs text-slate-500">{kycs.length} records</div>
               </div>
 
-              <div className="flex gap-2 mb-4">
+              <div className="flex flex-col md:flex-row gap-2 mb-4">
                 <button onClick={() => fetchKycs(adminToken)} className="border px-4 py-2 rounded">Refresh</button>
+
+                <div className="flex-1" />
+
+                <div className="flex items-center gap-2">
+                  <input
+                    value={kycSearchUserId}
+                    onChange={(e) => setKycSearchUserId(e.target.value)}
+                    className="border rounded px-3 py-2 text-sm w-64"
+                    placeholder="Search by User ID"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setKycSearchUserId("")}
+                    className="border px-3 py-2 rounded text-sm"
+                  >
+                    Clear
+                  </button>
+                </div>
               </div>
 
               {loadingKycs ? (
@@ -989,52 +1439,156 @@ export default function AdminPage() {
                     <thead className="bg-slate-50 sticky top-0">
                       <tr>
                         <th className="p-3 text-left">User</th>
+                        <th className="p-3 text-left">User ID</th>
                         <th className="p-3 text-left">Email</th>
                         <th className="p-3 text-left">Role</th>
+                        <th className="p-3 text-left">Status</th>
                         <th className="p-3 text-left">Updated</th>
                         <th className="p-3 text-left">Documents</th>
+                        <th className="p-3 text-right">Action</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {kycs.map((k) => (
-                        <tr key={k.id || k.userId} className="border-t hover:bg-slate-50">
-                          <td className="p-3">{k.user?.name || k.userId}</td>
-                          <td className="p-3">{k.user?.email || "-"}</td>
-                          <td className="p-3">{k.user?.role || "member"}</td>
-                          <td className="p-3">{k.updatedAt ? String(k.updatedAt).slice(0, 19).replace("T", " ") : "-"}</td>
-                          <td className="p-3">
-                            <div className="flex flex-col gap-1">
-                              {k.documents &&
-                                Object.entries(k.documents)
-                                  .filter(([, v]) => v && v.filePath)
-                                  .map(([key, v]) => (
-                                    <a
-                                      key={key}
-                                      href={`${API_BASE}${v.filePath}`}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="text-blue-700 underline"
+                      {kycs
+                        .filter((k) => {
+                          const q = String(kycSearchUserId || "").trim();
+                          if (!q) return true;
+                          return String(k.userId || "").toLowerCase().includes(q.toLowerCase());
+                        })
+                        .map((k) => {
+                          const userId = k.user?.id || k.userId;
+                          const isOpen = !!userId && expandedKycUserId === userId;
+                          const edit = userId ? kycEdits[userId] : null;
+
+                          return (
+                            <React.Fragment key={k.id || k.userId}>
+                              <tr className="border-t hover:bg-slate-50">
+                                <td className="p-3">{k.user?.name || "-"}</td>
+                                <td className="p-3 font-mono text-xs">{k.userId}</td>
+                                <td className="p-3">{k.user?.email || "-"}</td>
+                                <td className="p-3">{k.user?.role || "member"}</td>
+                                <td className="p-3">
+                                  {k.status === "approved" ? (
+                                    <span className="text-emerald-700 font-semibold">approved</span>
+                                  ) : k.status === "rejected" ? (
+                                    <span className="text-red-700 font-semibold">rejected</span>
+                                  ) : (
+                                    <span className="text-amber-700 font-semibold">pending</span>
+                                  )}
+                                </td>
+                                <td className="p-3">{k.updatedAt ? String(k.updatedAt).slice(0, 19).replace("T", " ") : "-"}</td>
+                                <td className="p-3">
+                                  <div className="flex flex-col gap-1">
+                                    {k.documents &&
+                                      Object.entries(k.documents)
+                                        .filter(([, v]) => v && v.filePath)
+                                        .map(([key, v]) => (
+                                          <a
+                                            key={key}
+                                            href={`${API_BASE}${v.filePath}`}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="text-blue-700 underline"
+                                          >
+                                            {key}
+                                          </a>
+                                        ))}
+                                    {!k.documents && k.filePath && (
+                                      <a
+                                        href={`${API_BASE}${k.filePath}`}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="text-blue-700 underline"
+                                      >
+                                        document
+                                      </a>
+                                    )}
+                                  </div>
+                                </td>
+                                <td className="p-3 text-right">
+                                  {userId ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => openKycEditor(k)}
+                                      className="border px-3 py-1.5 rounded text-xs hover:bg-white"
                                     >
-                                      {key}
-                                    </a>
-                                  ))}
-                              {!k.documents && k.filePath && (
-                                <a
-                                  href={`${API_BASE}${k.filePath}`}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="text-blue-700 underline"
-                                >
-                                  document
-                                </a>
+                                      {isOpen ? "Close" : "Edit"}
+                                    </button>
+                                  ) : (
+                                    <span className="text-xs text-slate-500">-</span>
+                                  )}
+                                </td>
+                              </tr>
+
+                              {isOpen && edit && (
+                                <tr className="border-t bg-slate-50/60">
+                                  <td colSpan={8} className="p-4">
+                                    <div className="bg-white border rounded p-4">
+                                      <div className="flex items-center justify-between mb-3">
+                                        <div>
+                                          <div className="text-sm font-semibold">Edit KYC (Review)</div>
+                                          <div className="text-xs text-slate-500">User ID: <span className="font-mono">{userId}</span></div>
+                                        </div>
+                                        <div className="flex gap-2">
+                                          <button
+                                            type="button"
+                                            onClick={() => setExpandedKycUserId(null)}
+                                            className="border px-3 py-1.5 rounded text-xs"
+                                          >
+                                            Cancel
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => saveKycEdit(userId)}
+                                            disabled={savingKycUserId === userId}
+                                            className="bg-blue-600 text-white px-3 py-1.5 rounded text-xs disabled:opacity-60"
+                                          >
+                                            {savingKycUserId === userId ? "Saving..." : "Save"}
+                                          </button>
+                                        </div>
+                                      </div>
+
+                                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                        <div>
+                                          <label className="block text-xs text-slate-600 mb-1">Status</label>
+                                          <select
+                                            value={edit.status || "pending"}
+                                            onChange={(e) => updateKycEdit(userId, "status", e.target.value)}
+                                            className="w-full border rounded px-3 py-2 text-sm"
+                                          >
+                                            <option value="pending">pending</option>
+                                            <option value="approved">approved</option>
+                                            <option value="rejected">rejected</option>
+                                          </select>
+                                        </div>
+                                        <div>
+                                          <label className="block text-xs text-slate-600 mb-1">Reviewed At</label>
+                                          <div className="border rounded px-3 py-2 text-sm bg-slate-50">
+                                            {k.reviewedAt ? String(k.reviewedAt).slice(0, 19).replace("T", " ") : "-"}
+                                          </div>
+                                        </div>
+                                        <div className="md:col-span-2">
+                                          <label className="block text-xs text-slate-600 mb-1">Admin Remark</label>
+                                          <textarea
+                                            value={edit.adminRemark || ""}
+                                            onChange={(e) => updateKycEdit(userId, "adminRemark", e.target.value)}
+                                            className="w-full border rounded px-3 py-2 text-sm"
+                                            rows={3}
+                                            placeholder="Add a remark (optional)"
+                                          />
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </td>
+                                </tr>
                               )}
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
+                            </React.Fragment>
+                          );
+                        })}
+
                       {kycs.length === 0 && (
                         <tr>
-                          <td colSpan={5} className="p-6 text-center text-slate-500">
+                          <td colSpan={8} className="p-6 text-center text-slate-500">
                             No KYC records found.
                           </td>
                         </tr>

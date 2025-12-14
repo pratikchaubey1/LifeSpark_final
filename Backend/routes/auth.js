@@ -9,6 +9,19 @@ const router = express.Router();
 const USERS_PATH = path.join(__dirname, '..', 'data', 'users.json');
 const JWT_SECRET = process.env.JWT_SECRET || 'supersecret_jwt_key_change_me';
 
+function normalizeInviteCode(v) {
+  return String(v || '').trim().toUpperCase();
+}
+
+function normalizeEmail(v) {
+  return String(v || '').trim().toLowerCase();
+}
+
+function normalizePhone(v) {
+  // Keep digits only
+  return String(v || '').replace(/\D/g, '');
+}
+
 function loadUsers() {
   if (!fs.existsSync(USERS_PATH)) return [];
   const raw = fs.readFileSync(USERS_PATH, 'utf-8');
@@ -40,6 +53,30 @@ function generateUserId(users) {
   return id;
 }
 
+const REFERRAL_BONUS = Number(process.env.REFERRAL_BONUS || 6);
+
+router.get('/sponsor/:code', (req, res) => {
+  try {
+    const code = normalizeInviteCode(req.params.code);
+    if (!code) return res.status(400).json({ message: 'Invite code is required' });
+
+    const users = loadUsers();
+    const sponsorUser = users.find((u) => normalizeInviteCode(u.inviteCode) === code);
+    if (!sponsorUser) {
+      return res.status(404).json({ message: 'Invalid invite code' });
+    }
+
+    return res.json({
+      id: sponsorUser.id,
+      name: sponsorUser.name,
+      inviteCode: sponsorUser.inviteCode,
+    });
+  } catch (err) {
+    console.error('Sponsor lookup error', err);
+    return res.status(500).json({ message: 'Server error' });
+  }
+});
+
 router.post('/register', async (req, res) => {
   try {
     const {
@@ -52,12 +89,24 @@ router.post('/register', async (req, res) => {
       address,
     } = req.body;
 
-    if (!sponsorId) {
+    const sponsorCode = normalizeInviteCode(sponsorId);
+    const emailNormalized = normalizeEmail(email);
+    const phoneDigits = normalizePhone(phone);
+
+    if (!sponsorCode) {
       return res.status(400).json({ message: 'Invite code (Sponsor ID) is required' });
     }
 
-    if (!name || !email || !password) {
+    if (!name || !emailNormalized || !password) {
       return res.status(400).json({ message: 'Name, email and password are required' });
+    }
+
+    if (!phoneDigits) {
+      return res.status(400).json({ message: 'Phone number is required' });
+    }
+
+    if (!/^\d{10}$/.test(phoneDigits)) {
+      return res.status(400).json({ message: 'Phone must be a valid 10-digit number' });
     }
 
     const users = loadUsers();
@@ -65,21 +114,21 @@ router.post('/register', async (req, res) => {
     // Block registration without valid invite code, except for very first user
     let sponsorUser = null;
     if (users.length > 0) {
-      // Allow matching by sponsor's inviteCode (recommended), or by legacy id / sponsorId
-      sponsorUser = users.find(
-        (u) =>
-          u.inviteCode === sponsorId ||
-          u.id === sponsorId ||
-          (u.sponsorId && u.sponsorId === sponsorId)
-      );
+      // Match only by sponsor's inviteCode (case-insensitive)
+      sponsorUser = users.find((u) => normalizeInviteCode(u.inviteCode) === sponsorCode);
       if (!sponsorUser) {
         return res.status(400).json({ message: 'Invalid invite code' });
       }
     }
 
-    const existing = users.find((u) => u.email === email);
-    if (existing) {
+    const existingEmail = users.find((u) => normalizeEmail(u.email) === emailNormalized);
+    if (existingEmail) {
       return res.status(409).json({ message: 'Email already registered' });
+    }
+
+    const existingPhone = users.find((u) => normalizePhone(u.phone) === phoneDigits);
+    if (existingPhone) {
+      return res.status(409).json({ message: 'Phone number already registered' });
     }
 
     const hashed = await bcrypt.hash(password, 10);
@@ -88,12 +137,12 @@ router.post('/register', async (req, res) => {
     const newUser = {
       id: generateUserId(users),
       name,
-      email,
+      email: emailNormalized,
       password: hashed,
-      phone: phone || '',
+      phone: phoneDigits,
       address: address || '',
-      sponsorId: sponsorId || '',
-      sponsorName: sponsorName || '',
+      sponsorId: sponsorCode,
+      sponsorName: sponsorUser ? sponsorUser.name : (sponsorName || ''),
       inviteCode,
       // Roles: member (default), franchise
       role: 'member',
@@ -133,11 +182,17 @@ router.post('/register', async (req, res) => {
     };
 
     // Track who invited this user (direct downline) on sponsor record
+    // + give sponsor referral bonus
     if (sponsorUser) {
       if (!Array.isArray(sponsorUser.directInviteIds)) {
         sponsorUser.directInviteIds = [];
       }
       sponsorUser.directInviteIds.push(newUser.id);
+
+      const bonus = Number.isFinite(REFERRAL_BONUS) ? REFERRAL_BONUS : 6;
+      sponsorUser.balance = (sponsorUser.balance || 0) + bonus;
+      sponsorUser.totalIncome = (sponsorUser.totalIncome || 0) + bonus;
+      sponsorUser.referralIncome = (sponsorUser.referralIncome || 0) + bonus;
     }
 
     users.push(newUser);
@@ -161,7 +216,8 @@ router.post('/login', async (req, res) => {
     }
 
     const users = loadUsers();
-    const user = users.find((u) => u.email === email);
+    const emailNormalized = normalizeEmail(email);
+    const user = users.find((u) => normalizeEmail(u.email) === emailNormalized);
     if (!user) {
       return res.status(401).json({ message: 'Invalid credentials' });
     }

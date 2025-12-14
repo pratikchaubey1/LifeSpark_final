@@ -62,8 +62,8 @@ export default function ActivateID({ compact = false }) {
     : "px-3 sm:px-4 py-6 sm:py-8";
 
   const packages = [
-    { id: "Basic", label: "Basic", price: "₹499", desc: "Starter benefits" },
-    { id: "Standard", label: "Standard", price: "₹999", desc: "Better rewards" },
+    { id: "Basic", label: "basic", price: "₹1199", desc: "Starter benefits" },
+    { id: "Standard", label: "Standard", price: "₹1999", desc: "Better rewards" },
     { id: "Premium", label: "Premium", price: "₹1999", desc: "Maximum benefits" },
   ];
 
